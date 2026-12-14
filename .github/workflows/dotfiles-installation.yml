@@ -1,0 +1,31 @@
+name: Full installation
+
+# Runs the real installer end to end. Slow and touches the whole runner, so
+# it runs only on a biweekly schedule or by hand, never on push.
+on:
+  schedule:
+    - cron: "0 6 1,15 * *" # 06:00 UTC on the 1st and 15th
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install with headless overrides
+        run: make ci </dev/null
+
+      - name: Installed shell starts cleanly
+        run: |
+          out="$(bash -lc 'cd /tmp && echo ok' 2>stderr.log)"
+          cat stderr.log
+          test "$out" = ok && test ! -s stderr.log
