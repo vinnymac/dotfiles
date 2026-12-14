@@ -15,6 +15,7 @@ source "$DOTFILES_DIR/lib/package_manager.sh"
 source "$DOTFILES_DIR/lib/interactive.sh"
 source "$DOTFILES_DIR/lib/shell_config.sh"
 source "$DOTFILES_DIR/lib/system_packages.sh"
+source "$DOTFILES_DIR/lib/deploy.sh"
 
 # Initialize logging
 init_logging
@@ -259,7 +260,7 @@ doInstallation() {
 
   # Sync dotfiles
   if [[ "$SYNC_DOTFILES" == true ]]; then
-    syncConfig || record_error "sync" "Failed to sync dotfiles"
+    sync_dotfiles "$DOTFILES_DIR" "$HOME" || record_error "sync" "Failed to sync dotfiles"
   fi
 
   # Setup shell configuration
@@ -297,35 +298,6 @@ installMise() {
   mise reshim || return 1
   export PATH="$HOME/.local/share/mise/shims:$PATH"
   log_success "Node.js tools installed with mise"
-}
-
-syncConfig() {
-  log_info "Syncing configuration files..."
-
-  rsync --exclude ".git/" \
-    --exclude ".DS_Store" \
-    --exclude ".macos" \
-    --exclude "README.md" \
-    --exclude "LICENSE.md" \
-    --exclude "node.sh" \
-    --exclude "brew.sh" \
-    --exclude "install.sh" \
-    --exclude "aws2.sh" \
-    --exclude "aws2ForM1.sh" \
-    --exclude "xcode.sh" \
-    --exclude "android.sh" \
-    --exclude "iTerm2_default.json" \
-    --exclude "lib/" \
-    --exclude "config/" \
-    --exclude "docs/" \
-    --exclude ".claude/" \
-    -avh --no-perms . ~
-
-  # Symlink config files that should stay in sync with the repo
-  mkdir -p "$HOME/.claude"
-  ln -sf "$DOTFILES_DIR/.claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
-
-  log_success "Configuration files synced"
 }
 
 macOsConfig() {

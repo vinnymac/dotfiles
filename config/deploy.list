@@ -1,0 +1,32 @@
+# Allowlist of what sync_dotfiles (lib/deploy.sh) copies from the repo into $HOME.
+# Anything not listed here stays in the repo.
+#
+# Format: <source> [<destination>]
+#   - Paths are relative to the repo root and to $HOME.
+#   - The destination defaults to the source path.
+#   - A trailing "/" deploys the whole directory tree, so files added under a
+#     listed directory (for example .config/) deploy without editing this list.
+#   - A leading "?" marks an entry that may not exist in the repo yet. A missing
+#     entry without "?" fails the sync.
+
+# Shell
+.bash_profile
+.zshrc
+.aliases
+.exports
+?.shellrc
+.git-completion.bash
+
+# Editors and terminal
+.vimrc
+.vim/
+.tmux.conf
+.editorconfig
+
+# Git
+.gitconfig
+.gitignore_global
+yarn-merge-driver.sh .config/git/yarn-merge-driver.sh
+
+# XDG config: everything under .config/ (git, asciinema, ...)
+.config/

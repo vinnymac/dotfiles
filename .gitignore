@@ -20,3 +20,6 @@ config/user.conf
 *.log
 
 *.local.json
+
+# Local agent state
+.pi/
