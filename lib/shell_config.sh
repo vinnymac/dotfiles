@@ -6,16 +6,18 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/utils.sh"
 
-# Set up shell configuration
+# Set up shell configuration. The rc files themselves come from the dotfiles
+# sync (sync_dotfiles in lib/deploy.sh), so this only confirms they are in place.
 setup_shell() {
   local shell="$1"
+  local rc_file
 
   case "$shell" in
     bash)
-      setup_bash
+      rc_file=".bash_profile"
       ;;
     zsh)
-      setup_zsh
+      rc_file=".zshrc"
       ;;
     *)
       log_error "Unsupported shell: $shell"
@@ -23,98 +25,23 @@ setup_shell() {
       ;;
   esac
 
+  log_info "Setting up $shell configuration..."
+  if [[ -f "$HOME/$rc_file" && -f "$HOME/.shellrc" ]]; then
+    log_success "$shell configuration found ($HOME/$rc_file, $HOME/.shellrc)"
+  else
+    log_warning "$HOME/$rc_file or $HOME/.shellrc is missing; sync the dotfiles to install them"
+  fi
+
   # Optionally change default shell
   if ask_yes_no "Set $shell as default shell?" "y"; then
     change_default_shell "$shell"
   fi
 }
 
-setup_bash() {
-  log_info "Setting up bash configuration..."
-
-  # The .bash_profile already exists and sources dotfiles
-  # Just ensure it's properly configured
-  if [[ -f "$HOME/.bash_profile" ]]; then
-    log_success "Bash configuration already exists"
-  else
-    log_warning ".bash_profile not found (will be synced from dotfiles)"
-  fi
-}
-
-setup_zsh() {
-  log_info "Setting up zsh configuration..."
-
-  # Create .zshrc if it doesn't exist
-  if [[ ! -f "$HOME/.zshrc" ]]; then
-    log_info "Creating .zshrc..."
-    cat > "$HOME/.zshrc" <<'EOF'
-# Load the shell dotfiles, and then some:
-# * ~/.path can be used to extend `$PATH`.
-# * ~/.extra can be used for other settings you don't want to commit.
-for file in ~/.{path,exports,aliases,functions,extra}; do
-  [ -r "$file" ] && [ -f "$file" ] && source "$file"
-done
-unset file
-
-# Homebrew shell environment
-brew_cmd="/usr/local/bin/brew"
-if [[ "$(uname)" == "Darwin" && "$(uname -p)" == "arm" ]]; then
-  brew_cmd="/opt/homebrew/bin/brew"
-fi
-eval "$(${brew_cmd} shellenv)"
-
-# Set up fzf key bindings and fuzzy completion
-source <(fzf --zsh)
-
-# -- Use fd instead of fzf --
-export FZF_DEFAULT_COMMAND="fd --hidden --strip-cwd-prefix --exclude .git"
-export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
-export FZF_ALT_C_COMMAND="fd --type=d --hidden --strip-cwd-prefix --exclude .git"
-
-# Use fd for listing path candidates
-_fzf_compgen_path() {
-  fd --hidden --exclude .git . "$1"
-}
-
-# Use fd to generate the list for directory completion
-_fzf_compgen_dir() {
-  fd --type=d --hidden --exclude .git . "$1"
-}
-
-show_file_or_dir_preview="if [ -d {} ]; then eza --tree --color=always {} | head -200; else bat -n --color=always --line-range :500 {}; fi"
-
-export FZF_CTRL_T_OPTS="--preview '$show_file_or_dir_preview'"
-export FZF_ALT_C_OPTS="--preview 'eza --tree --color=always {} | head -200'"
-
-# Advanced customization of fzf options via _fzf_comprun function
-_fzf_comprun() {
-  local command=$1
-  shift
-
-  case "$command" in
-  cd) fzf --preview 'eza --tree --color=always {} | head -200' "$@" ;;
-  export | unset) fzf --preview "eval 'echo \${}'" "$@" ;;
-  ssh) fzf --preview 'dig {}' "$@" ;;
-  *) fzf --preview "$show_file_or_dir_preview" "$@" ;;
-  esac
-}
-
-# ---- Zoxide (better cd) ----
-eval "$(zoxide init zsh)"
-
-export PATH="/usr/local/opt/openssl/bin:$PATH"
-export PATH="/usr/local/sbin:$PATH"
-export PATH="$(brew --prefix python)/libexec/bin:$PATH"
-EOF
-    log_success "Created .zshrc"
-  else
-    log_info ".zshrc already exists"
-  fi
-}
-
 change_default_shell() {
   local shell="$1"
   local shell_path=""
+  : "${PLATFORM:?PLATFORM is exported by install.sh}"
 
   # Find shell path
   if [[ "$PLATFORM" == "darwin" ]] && command_exists brew; then
