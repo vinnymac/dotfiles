@@ -237,11 +237,6 @@ doInstallation() {
     /bin/bash "$DOTFILES_DIR/brew.sh" || record_error "brew" "Package installation had errors"
   fi
 
-  # Setup asdf version manager
-  if [[ "$INSTALL_DEV_TOOLS" == true ]]; then
-    setupAsdf || record_error "asdf" "Failed to setup asdf"
-  fi
-
   # Install mise for Node.js
   if [[ "$INSTALL_NODE_TOOLS" == true ]]; then
     installMise || record_error "mise" "Failed to install mise/Node.js"
@@ -274,38 +269,6 @@ doInstallation() {
   if [[ "$PLATFORM" == "darwin" && "$APPLY_MACOS_SETTINGS" == true ]]; then
     macOsConfig || record_error "macos" "Failed to apply macOS settings"
   fi
-}
-
-setupAsdf() {
-  if ! command_exists asdf; then
-    log_warning "asdf not installed, skipping asdf setup"
-    return 0
-  fi
-
-  log_info "Setting up asdf..."
-
-  # Source asdf
-  if [[ "$PLATFORM" == "darwin" ]]; then
-    source "$(brew --prefix asdf)/libexec/asdf.sh"
-  elif [[ -f "$HOME/.asdf/asdf.sh" ]]; then
-    source "$HOME/.asdf/asdf.sh"
-  fi
-
-  # Install useful plugins
-  log_info "Installing asdf plugins..."
-  asdf plugin add ruby https://github.com/asdf-vm/asdf-ruby.git 2>/dev/null || true
-  asdf plugin add erlang https://github.com/asdf-vm/asdf-erlang.git 2>/dev/null || true
-  asdf plugin add elixir https://github.com/asdf-vm/asdf-elixir.git 2>/dev/null || true
-  asdf plugin add terraform https://github.com/Banno/asdf-hashicorp.git 2>/dev/null || true
-  asdf plugin add packer https://github.com/Banno/asdf-hashicorp.git 2>/dev/null || true
-
-  # Install versions from .tool-versions if it exists
-  if [[ -f "$DOTFILES_DIR/.tool-versions" ]]; then
-    log_info "Installing tools from .tool-versions..."
-    asdf install
-  fi
-
-  log_success "asdf setup complete"
 }
 
 installMise() {
