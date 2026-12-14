@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
-# First, attempt to merge the lockfile using git's merge-file
-git merge-file "$2" "$1" "$3"
+# Git merge driver for yarn.lock, wired up in .gitconfig as
+# `driver = ~/.config/git/yarn-merge-driver.sh %O %A %B`.
+# Args: $1 ancestor, $2 current (result is written here), $3 other.
 
-# If the merge was successful (exit code 0), run yarn install to resolve potential issues
-if [ $? -eq 0 ]; then
-  echo "Git conflict resolved, running yarn install."
-  yarn install
-
-  if [ $? -ne 0 ]; then
-    echo "Yarn install failed after conflict resolution."
-    exit 1
-  else
-    echo "Yarn merge successful."
-    exit 0
-  fi
-else
+if ! git merge-file "$2" "$1" "$3"; then
   echo "Git merge conflict couldn't be automatically resolved."
   exit 1
 fi
+
+echo "Git conflict resolved, running yarn install."
+if ! yarn install; then
+  echo "Yarn install failed after conflict resolution."
+  exit 1
+fi
+echo "Yarn merge successful."

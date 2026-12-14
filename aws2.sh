@@ -37,15 +37,15 @@ if [[ "$(uname -s)" = Darwin && "$(uname -v)" = *ARM64* ]]; then
     curl --silent https://awscli.amazonaws.com/awscli.tar.gz | \
         tar --directory "$WORK_DIR" --extract --gzip
 
-    pushd "$WORK_DIR"
-    cd "$(ls -1)"
+    pushd "$WORK_DIR" || exit 1
+    cd "$(ls -1)" || exit 1
 
     # drop existing installed aws-cli, configure and install
     sudo rm -fr /usr/local/lib/aws-cli
     ./configure --with-download-deps
     make
     sudo make install
-    popd
+    popd || exit 1
 
     # cleanup
     sudo rm -fr "$WORK_DIR"

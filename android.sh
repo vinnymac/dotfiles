@@ -10,17 +10,17 @@ while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
 
 # Check for Homebrew,
 # Install if we don't have it
-if test ! $(which brew); then
+if ! command -v brew >/dev/null 2>&1; then
   echo "Installing homebrew..."
-  ruby -e "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install)"
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 fi
 
 # Make sure we’re using the latest Homebrew.
 brew update
 
-brew install --appdir="~/Applications" java
-brew install --cask --appdir="~/Applications" intellij-idea
-brew install --cask --appdir="~/Applications" android-studio
+brew install java
+brew install --cask --appdir="$HOME/Applications" intellij-idea
+brew install --cask --appdir="$HOME/Applications" android-studio
 
 brew install --cask android-sdk
 

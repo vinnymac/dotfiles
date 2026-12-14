@@ -54,6 +54,7 @@ detect_distro() {
     return
   fi
 
+  # shellcheck source=/dev/null
   source /etc/os-release
   case "$ID" in
     ubuntu|debian|linuxmint)
@@ -133,7 +134,8 @@ ensure_not_root() {
 backup_file() {
   local file="$1"
   if [[ -f "$file" ]]; then
-    local backup="${file}.backup.$(date +%Y%m%d_%H%M%S)"
+    local backup
+    backup="${file}.backup.$(date +%Y%m%d_%H%M%S)"
     log_info "Backing up $file to $backup"
     cp "$file" "$backup"
   fi

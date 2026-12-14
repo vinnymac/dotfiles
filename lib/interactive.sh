@@ -34,7 +34,7 @@ select_shell() {
   echo "  2) zsh (Z Shell - more features, modern default on macOS)"
 
   local choice
-  read -p "Enter choice [1-2]: " choice
+  read -r -p "Enter choice [1-2]: " choice
 
   case "$choice" in
     1) PREFERRED_SHELL="bash" ;;
