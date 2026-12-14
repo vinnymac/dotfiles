@@ -68,10 +68,14 @@ The `config/user.conf` file is gitignored for personal preferences.
 ### Optional Components
 
 - GUI Applications: Firefox, VSCodium, Zed, Bitwarden, Slack
-- Node.js Tools: Volta, Node 22, Yarn 4
+- Node.js Tools: mise, Node 24, pnpm 11, Yarn 4
 - AWS CLI
 - CTF/Security Tools: nmap, john, hydra, aircrack-ng
 - LLM Applications: Claude Code, Codex, Gemini CLI
+
+Global Node tools come from `config/mise/config.toml` (Node 24, pnpm 11, Yarn 4,
+bun). `install.sh` copies it to `~/.config/mise/config.toml` only when
+that file does not exist, so machine-specific tools are never overwritten.
 
 ### macOS-Specific
 
