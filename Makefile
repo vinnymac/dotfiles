@@ -2,9 +2,10 @@
 
 # Installer scripts: linted at every severity.
 INSTALLER_SCRIPTS := install.sh brew.sh node.sh aws2.sh android.sh xcode.sh \
-	yarn-merge-driver.sh .macos $(wildcard lib/*.sh)
-# Bash dotfiles sourced by the login shell: linted at warning and above.
-SHELL_DOTFILES := .bash_profile .aliases .exports $(wildcard .shellrc)
+	.macos $(wildcard lib/*.sh)
+# Deployed bash dotfiles: linted at warning and above.
+SHELL_DOTFILES := .bash_profile .aliases .exports $(wildcard .shellrc) \
+	.config/git/yarn-merge-driver.sh
 
 install:
 	./install.sh --force

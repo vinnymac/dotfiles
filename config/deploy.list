@@ -26,7 +26,6 @@
 # Git
 .gitconfig
 .gitignore_global
-yarn-merge-driver.sh .config/git/yarn-merge-driver.sh
 
 # XDG config: everything under .config/ (git, asciinema, ...)
 .config/

@@ -53,12 +53,11 @@ class RepoDeployTest(unittest.TestCase):
 
     def test_every_deployed_file_is_tracked_in_git(self):
         tracked = set(subprocess.check_output(['git', 'ls-files'], cwd=ROOT, text=True).splitlines())
-        tracked.add('.config/git/yarn-merge-driver.sh')  # deployed from yarn-merge-driver.sh
         self.assertEqual(self.files - tracked, set())
 
     def test_yarn_merge_driver_lands_where_gitconfig_expects_it(self):
         driver = self.home / '.config/git/yarn-merge-driver.sh'
-        self.assertIn('driver = ~/.config/git/yarn-merge-driver.sh', (ROOT / '.gitconfig').read_text())
+        self.assertIn('~/.config/git/yarn-merge-driver.sh %O %A %B', (ROOT / '.gitconfig').read_text())
         self.assertTrue(os.access(driver, os.X_OK))
 
     def test_claude_md_is_a_symlink_into_the_repo(self):

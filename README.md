@@ -134,7 +134,6 @@ stays in the repo.
 | `.vimrc`, `.vim/`, `.tmux.conf`, `.editorconfig` | `~/` |
 | `.gitconfig`, `.gitignore_global`, `.git-completion.bash` | `~/` |
 | `.config/` (whole tree) | `~/.config/` |
-| `yarn-merge-driver.sh` | `~/.config/git/yarn-merge-driver.sh` |
 | `.claude/CLAUDE.md` | `~/.claude/CLAUDE.md` (symlink to the repo) |
 
 Directory entries deploy their whole tree. A new file under `.config/` deploys
