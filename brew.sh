@@ -146,14 +146,14 @@ if [[ "${INSTALL_DEV_TOOLS:-true}" == true ]]; then
       bins=(
         python asciinema agg git git-lfs gh git-delta imagemagick
         ack lua lynx p7zip pigz pv rename rlwrap ssh-copy-id
-        tree vbindiff htop ansible orbstack asdf
+        tree vbindiff htop ansible orbstack
       )
     else
       # Linux: skip system tools (tree, htop) and macOS-only (orbstack)
       bins=(
         python asciinema agg git git-lfs gh git-delta imagemagick
         ack lua lynx p7zip pigz pv rename rlwrap ssh-copy-id
-        vbindiff ansible asdf
+        vbindiff ansible
       )
     fi
     for package in "${bins[@]}"; do

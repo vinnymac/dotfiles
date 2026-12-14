@@ -34,7 +34,7 @@ select_shell() {
   echo "  2) zsh (Z Shell - more features, modern default on macOS)"
 
   local choice
-  read -p "Enter choice [1-2]: " choice
+  read -r -p "Enter choice [1-2]: " choice
 
   case "$choice" in
     1) PREFERRED_SHELL="bash" ;;
@@ -56,7 +56,7 @@ select_components() {
   ask_yes_no "Install/update package manager (Homebrew/apt/dnf)?" "y" && \
     INSTALL_PACKAGE_MANAGER=true || INSTALL_PACKAGE_MANAGER=false
 
-  ask_yes_no "Install development tools (git, vim, asdf, etc.)?" "y" && \
+  ask_yes_no "Install development tools (git, vim, python, etc.)?" "y" && \
     INSTALL_DEV_TOOLS=true || INSTALL_DEV_TOOLS=false
 
   ask_yes_no "Install modern CLI tools (fzf, bat, eza, zoxide)?" "y" && \

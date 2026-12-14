@@ -54,14 +54,23 @@ cp config/default.conf config/user.conf
 ./install.sh
 ```
 
-The `config/user.conf` file is gitignored for personal preferences.
+`install.sh` always loads `config/default.conf` first, then one override
+file: `--config FILE` if given, otherwise `config/user.conf` if it exists. An
+override file only needs the settings it changes. `config/user.conf` is
+gitignored.
+
+### Machine-local and secret settings
+
+Put anything machine-specific or secret (tokens, work proxies, extra `PATH`
+entries) in `~/.extra`. It is never committed. Both bash and zsh source it last,
+so it can override anything the dotfiles set.
 
 ## What Gets Installed
 
 ### Core Components
 
 - Package Manager: Homebrew (macOS), apt/dnf/pacman (Linux)
-- Development Tools: git, vim, asdf, python, ansible
+- Development Tools: git, vim, python, ansible
 - Modern CLI Tools: fzf, bat, eza, fd, zoxide
 - Git Tools: git-lfs, gh, git-delta
 
@@ -73,9 +82,23 @@ The `config/user.conf` file is gitignored for personal preferences.
 - CTF/Security Tools: nmap, john, hydra, aircrack-ng
 - LLM Applications: Claude Code, Codex, Gemini CLI
 
+### Language runtimes (mise)
+
+[mise](https://mise.jdx.dev) manages every language runtime. It replaces Volta
+and asdf.
+
 Global Node tools come from `config/mise/config.toml` (Node 24, pnpm 11, Yarn 4,
 bun). `install.sh` copies it to `~/.config/mise/config.toml` only when
 that file does not exist, so machine-specific tools are never overwritten.
+
+Other runtimes are not pinned globally. Install them on demand, globally or per
+project. mise reads existing `.tool-versions` files, so asdf projects keep
+working:
+
+```bash
+mise use --global ruby@3   # or erlang, elixir, terraform, packer, ...
+mise use terraform@1.9     # writes mise.toml in the current project
+```
 
 ### macOS-Specific
 
@@ -96,6 +119,45 @@ that file does not exist, so machine-specific tools are never overwritten.
 - `.zshrc` - Zsh configuration (created if selected)
 - `.aliases` - Custom aliases and functions
 - `.exports` - Environment variables
+- `~/.extra` - Machine-local and secret settings (not in the repo)
+
+## What Gets Deployed
+
+`install.sh` copies only the paths listed in
+[`config/deploy.list`](config/deploy.list) into your home directory. Everything
+else (installer scripts, `lib/`, `config/`, tests, CI, `iTerm2_Default.json`)
+stays in the repo.
+
+| Repo path | Deployed to |
+| --- | --- |
+| `.bash_profile`, `.zshrc`, `.aliases`, `.exports`, `.shellrc` | `~/` |
+| `.vimrc`, `.vim/`, `.tmux.conf`, `.editorconfig` | `~/` |
+| `.gitconfig`, `.gitignore_global`, `.git-completion.bash` | `~/` |
+| `.config/` (whole tree) | `~/.config/` |
+| `.claude/CLAUDE.md` | `~/.claude/CLAUDE.md` (symlink to the repo) |
+
+Directory entries deploy their whole tree. A new file under `.config/` deploys
+automatically. A new top-level dotfile needs a line in `config/deploy.list`.
+A listed path missing from the repo fails the sync, unless the line starts
+with `?`.
+
+Sync copies files over existing ones but never deletes files from your home
+directory.
+
+`iTerm2_Default.json` is an iTerm2 profile. Import it by hand from iTerm2's
+Profiles settings.
+
+## Development
+
+```bash
+make check   # lint + test + dry-run + smoke
+make lint    # ShellCheck the installer scripts
+make test    # Python unit tests
+make smoke   # deploy into a temp HOME and start a bash login shell
+```
+
+CI runs these on Ubuntu and macOS for every pull request and push to master.
+A full unattended install (`make ci`) runs biweekly and on manual dispatch.
 
 ## Platform Support
 

@@ -1,0 +1,5 @@
+# Resolve `source "$SCRIPT_DIR/x.sh"` relative to the sourcing script.
+source-path=SCRIPTDIR
+external-sources=true
+# lib/*.sh read globals that install.sh sets (PLATFORM, DISTRO, PACKAGE_MANAGER).
+disable=SC2153

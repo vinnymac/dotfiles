@@ -9,12 +9,20 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # Source library files
 DOTFILES_DIR="$(pwd)"
+# shellcheck source=lib/utils.sh
 source "$DOTFILES_DIR/lib/utils.sh"
+# shellcheck source=lib/error_handler.sh
 source "$DOTFILES_DIR/lib/error_handler.sh"
+# shellcheck source=lib/package_manager.sh
 source "$DOTFILES_DIR/lib/package_manager.sh"
+# shellcheck source=lib/interactive.sh
 source "$DOTFILES_DIR/lib/interactive.sh"
+# shellcheck source=lib/shell_config.sh
 source "$DOTFILES_DIR/lib/shell_config.sh"
+# shellcheck source=lib/system_packages.sh
 source "$DOTFILES_DIR/lib/system_packages.sh"
+# shellcheck source=lib/deploy.sh
+source "$DOTFILES_DIR/lib/deploy.sh"
 
 # Initialize logging
 init_logging
@@ -74,7 +82,28 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Detect platform and distribution
+# Load configuration: defaults first, then one override file
+# (--config FILE, else the gitignored config/user.conf).
+# shellcheck source=config/default.conf
+source "$DOTFILES_DIR/config/default.conf"
+if [[ -n "$CONFIG_FILE" ]]; then
+  if [[ ! -f "$CONFIG_FILE" ]]; then
+    log_error "Config file not found: $CONFIG_FILE"
+    exit 1
+  fi
+  log_info "Loading configuration overrides from: $CONFIG_FILE"
+  # shellcheck source=/dev/null
+  source "$CONFIG_FILE"
+elif [[ -f "$DOTFILES_DIR/config/user.conf" ]]; then
+  log_info "Loading user configuration overrides..."
+  # shellcheck source=/dev/null
+  source "$DOTFILES_DIR/config/user.conf"
+fi
+
+# shellcheck source=config/packages.conf
+source "$DOTFILES_DIR/config/packages.conf"
+
+# Detect after loading config so a config file cannot blank these.
 PLATFORM=$(detect_platform)
 log_info "Detected platform: $PLATFORM"
 
@@ -88,32 +117,6 @@ fi
 PACKAGE_MANAGER=$(detect_package_manager "$PLATFORM" "$DISTRO")
 log_info "Package manager: $PACKAGE_MANAGER"
 echo ""
-
-# Load configuration
-if [[ -n "$CONFIG_FILE" ]]; then
-  if [[ -f "$CONFIG_FILE" ]]; then
-    log_info "Loading configuration from: $CONFIG_FILE"
-    source "$CONFIG_FILE"
-  else
-    log_error "Config file not found: $CONFIG_FILE"
-    exit 1
-  fi
-elif [[ -f "$DOTFILES_DIR/config/user.conf" ]]; then
-  log_info "Loading user configuration..."
-  source "$DOTFILES_DIR/config/default.conf"
-  source "$DOTFILES_DIR/config/user.conf"
-elif [[ -f "$DOTFILES_DIR/config/default.conf" ]]; then
-  log_info "Loading default configuration..."
-  source "$DOTFILES_DIR/config/default.conf"
-else
-  log_error "No configuration file found"
-  exit 1
-fi
-
-# Load package definitions
-if [[ -f "$DOTFILES_DIR/config/packages.conf" ]]; then
-  source "$DOTFILES_DIR/config/packages.conf"
-fi
 
 # Export platform variables for use in other scripts
 export PLATFORM
@@ -237,11 +240,6 @@ doInstallation() {
     /bin/bash "$DOTFILES_DIR/brew.sh" || record_error "brew" "Package installation had errors"
   fi
 
-  # Setup asdf version manager
-  if [[ "$INSTALL_DEV_TOOLS" == true ]]; then
-    setupAsdf || record_error "asdf" "Failed to setup asdf"
-  fi
-
   # Install mise for Node.js
   if [[ "$INSTALL_NODE_TOOLS" == true ]]; then
     installMise || record_error "mise" "Failed to install mise/Node.js"
@@ -264,7 +262,7 @@ doInstallation() {
 
   # Sync dotfiles
   if [[ "$SYNC_DOTFILES" == true ]]; then
-    syncConfig || record_error "sync" "Failed to sync dotfiles"
+    sync_dotfiles "$DOTFILES_DIR" "$HOME" || record_error "sync" "Failed to sync dotfiles"
   fi
 
   # Setup shell configuration
@@ -274,38 +272,6 @@ doInstallation() {
   if [[ "$PLATFORM" == "darwin" && "$APPLY_MACOS_SETTINGS" == true ]]; then
     macOsConfig || record_error "macos" "Failed to apply macOS settings"
   fi
-}
-
-setupAsdf() {
-  if ! command_exists asdf; then
-    log_warning "asdf not installed, skipping asdf setup"
-    return 0
-  fi
-
-  log_info "Setting up asdf..."
-
-  # Source asdf
-  if [[ "$PLATFORM" == "darwin" ]]; then
-    source "$(brew --prefix asdf)/libexec/asdf.sh"
-  elif [[ -f "$HOME/.asdf/asdf.sh" ]]; then
-    source "$HOME/.asdf/asdf.sh"
-  fi
-
-  # Install useful plugins
-  log_info "Installing asdf plugins..."
-  asdf plugin add ruby https://github.com/asdf-vm/asdf-ruby.git 2>/dev/null || true
-  asdf plugin add erlang https://github.com/asdf-vm/asdf-erlang.git 2>/dev/null || true
-  asdf plugin add elixir https://github.com/asdf-vm/asdf-elixir.git 2>/dev/null || true
-  asdf plugin add terraform https://github.com/Banno/asdf-hashicorp.git 2>/dev/null || true
-  asdf plugin add packer https://github.com/Banno/asdf-hashicorp.git 2>/dev/null || true
-
-  # Install versions from .tool-versions if it exists
-  if [[ -f "$DOTFILES_DIR/.tool-versions" ]]; then
-    log_info "Installing tools from .tool-versions..."
-    asdf install
-  fi
-
-  log_success "asdf setup complete"
 }
 
 installMise() {
@@ -334,35 +300,6 @@ installMise() {
   mise reshim || return 1
   export PATH="$HOME/.local/share/mise/shims:$PATH"
   log_success "Node.js tools installed with mise"
-}
-
-syncConfig() {
-  log_info "Syncing configuration files..."
-
-  rsync --exclude ".git/" \
-    --exclude ".DS_Store" \
-    --exclude ".macos" \
-    --exclude "README.md" \
-    --exclude "LICENSE.md" \
-    --exclude "node.sh" \
-    --exclude "brew.sh" \
-    --exclude "install.sh" \
-    --exclude "aws2.sh" \
-    --exclude "aws2ForM1.sh" \
-    --exclude "xcode.sh" \
-    --exclude "android.sh" \
-    --exclude "iTerm2_default.json" \
-    --exclude "lib/" \
-    --exclude "config/" \
-    --exclude "docs/" \
-    --exclude ".claude/" \
-    -avh --no-perms . ~
-
-  # Symlink config files that should stay in sync with the repo
-  mkdir -p "$HOME/.claude"
-  ln -sf "$DOTFILES_DIR/.claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
-
-  log_success "Configuration files synced"
 }
 
 macOsConfig() {
