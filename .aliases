@@ -1,152 +1,193 @@
-# Only define these custom aliases if not in AI/LLM environments
-if [[ -z "$CLAUDECODE" ]] && [[ -z "$CURSOR_EDITOR" ]] && [[ -z "$GITHUB_COPILOT_SHELL" ]]; then
-  alias unixtime="date +%s"
-  alias grep="grep -i"
-  alias which='type -all'                                     # which:        Find executables
-  alias f='open -a Finder ./'                                 # f:            Opens current directory in MacOS Finder
-  alias c='clear'                                             # c:            Clear terminal display
-  alias less='less -FSRXc'                                    # Preferred 'less' implementation
-  alias preview="fzf --preview 'bat --color \"always\" {}'"
-  alias llrg="fd . --type f | sort -n | tail -1"
-  alias lsml="fd . --type f | sort -nr | tail -1"
+# Aliases and functions for interactive bash and zsh, sourced by ~/.shellrc.
+#
+# Scripts and `bash -lc '...'` over ssh must see the plain builtins (bash does
+# not expand aliases in non-interactive shells), and AI/LLM agent shells get
+# the defaults too, so stop here for both.
+case $- in
+*i*) ;;
+*) return 0 ;;
+esac
+if [ -n "${CLAUDECODE-}${CURSOR_EDITOR-}${GITHUB_COPILOT_SHELL-}" ]; then
+  return 0
+fi
 
+alias unixtime="date +%s"
+alias grep="grep -i"
+alias which='type -a'                                       # which:        Find executables
+alias c='clear'                                             # c:            Clear terminal display
+alias less='less -FSRXc'                                    # Preferred 'less' implementation
+alias preview="fzf --preview 'bat --color \"always\" {}'"
+alias llrg="fd . --type f | sort -n | tail -1"
+alias lsml="fd . --type f | sort -nr | tail -1"
+
+if command -v eza >/dev/null 2>&1; then
   alias ls='eza --icons=always --all --tree --level=1 --group-directories-first' # ---- Eza (better ls) -----
   alias lsd='eza --icons=always --all --tree --level=1 --only-dirs --group-directories-first'
   alias ll='eza --icons=always  --all --grid --long --tree --level=1 --group-directories-first' # Preferred 'ls' implementation
   alias lld='eza --icons=always  --all --grid --long --tree --level=1 --only-dirs --group-directories-first'
   alias l="eza --all --grid --header --long --flags --tree --extended --group-directories-first"
-
-  # Navigation
-  alias ~="cd ~"                   # ~:            Go Home
-  alias cd..='cd ../'              # Go back 1 directory level (for fast typers)
-  alias ..='cd ../'                # Go back 1 directory level
-  alias ...='cd ../../'            # Go back 2 directory levels
-  alias .3='cd ../../../'          # Go back 3 directory levels
-  alias .4='cd ../../../../'       # Go back 4 directory levels
-  alias .5='cd ../../../../../'    # Go back 5 directory levels
-  alias .6='cd ../../../../../../' # Go back 6 directory levels
-
-  # AWS Vault
-  alias ave="aws-vault exec home --"
-  alias avl="aws-vault login home --duration 12h"
-  alias avr="aws-vault rotate home --no-session"
-
-  alias tailscale="/Applications/Tailscale.localized/Tailscale.app/Contents/MacOS/Tailscale"
 fi
 
-# Only define these custom functions if not in AI/LLM environments
-if [[ -z "$CLAUDECODE" ]] && [[ -z "$CURSOR_EDITOR" ]] && [[ -z "$GITHUB_COPILOT_SHELL" ]]; then
-  # Helpful additions and overrides
-  mcd() { mkdir -p "$1" && z "$1"; }     # mcd:          Makes new Dir and jumps inside
-  trash() { command mv "$@" ~/.Trash; }  # trash:        Moves a file to the MacOS trash
-  ql() { qlmanage -p "$*" >&/dev/null; } # ql:           Opens any file in MacOS Quicklook Preview
+# Navigation
+alias ~="cd ~"                   # ~:            Go Home
+alias cd..='cd ../'              # Go back 1 directory level (for fast typers)
+alias ..='cd ../'                # Go back 1 directory level
+alias ...='cd ../../'            # Go back 2 directory levels
+alias .3='cd ../../../'          # Go back 3 directory levels
+alias .4='cd ../../../../'       # Go back 4 directory levels
+alias .5='cd ../../../../../'    # Go back 5 directory levels
+alias .6='cd ../../../../../../' # Go back 6 directory levels
 
-  cd() {
-    z "$@"
-    ll
-  } # Always list directory contents upon 'cd'
+# AWS Vault
+alias ave="aws-vault exec home --"
+alias avl="aws-vault login home --duration 12h"
+alias avr="aws-vault rotate home --no-session"
 
-  pidport() {
-    lsof -n -i4TCP:$1 | grep LISTEN
-  }
+# macOS-only helpers
+if [ "$(uname)" = Darwin ]; then
+  alias f='open -a Finder ./'                                 # f:            Opens current directory in MacOS Finder
+  trash() { command mv "$@" ~/.Trash; }                       # trash:        Moves a file to the MacOS trash
+  if command -v qlmanage >/dev/null 2>&1; then
+    ql() { qlmanage -p "$*" >&/dev/null; }                    # ql:           Opens any file in MacOS Quicklook Preview
+  fi
+  if [ -x /Applications/Tailscale.localized/Tailscale.app/Contents/MacOS/Tailscale ]; then
+    alias tailscale="/Applications/Tailscale.localized/Tailscale.app/Contents/MacOS/Tailscale"
+  fi
+fi
 
+# Lists a directory after cd. Uses `command` so no alias is needed.
+_dotfiles_list_dir() {
+  if command -v eza >/dev/null 2>&1; then
+    command eza --icons=always --all --grid --long --tree --level=1 --group-directories-first
+  else
+    command ls -la
+  fi
+}
+
+# cd: jump with zoxide when it is loaded, then list the new directory.
+# Returns the status of the directory change; the listing never fails cd.
+cd() {
+  if command -v __zoxide_z >/dev/null 2>&1; then
+    __zoxide_z "$@" || return
+  else
+    builtin cd "$@" || return
+  fi
+  # zsh runs chpwd hooks on its own. bash has none, so run the zsh-style
+  # chpwd_functions that mise registers to switch tool versions.
+  if [ -n "${BASH_VERSION-}" ]; then
+    local hook
+    # shellcheck disable=SC2154 # chpwd_functions is set by mise activate
+    for hook in ${chpwd_functions[@]+"${chpwd_functions[@]}"}; do
+      "$hook"
+    done
+  fi
+  _dotfiles_list_dir
+  return 0
+}
+
+mcd() { mkdir -p "$1" && cd "$1" || return; } # mcd:          Makes new Dir and jumps inside
+
+pidport() {
+  lsof -n -i4TCP:"$1" | grep LISTEN
+}
+
+# Create Feature Branch
+# Arg 1: Branch Name (Required)
+cfb() {
+  if [ -z "$1" ]; then
+    echo "No branch named specified."
+    return 1
+  fi
+
+  git checkout master
+  # Create Release Branch
+  git pull
+  git checkout -b "release/feature/$1" && git push
   # Create Feature Branch
-  # Arg 1: Branch Name (Required)
-  cfb() {
-    if [ -z "$1" ]; then
-      echo "No branch named specified."
-      return 1
-    fi
+  git checkout master
+  git checkout -b "$1"
+}
 
-    git checkout master
-    # Create Release Branch
-    git pull
-    git checkout -b release/feature/$1 && git push
-    # Create Feature Branch
-    git checkout master
-    git checkout -b $1
-  }
+# Creates a feature PR for a feature branch
+# Arg 1: PR Title (Required)
+cpr() {
+  gh pr create --title "$1" --base "release/feature/$(git rev-parse --abbrev-ref HEAD)" --fill --draft
+}
 
-  # Creates a feature PR for a feature branch
-  # Arg 1: PR Title (Required)
-  cpr() {
-    gh pr create --title $1 --base "release/feature/$(git rev-parse --abbrev-ref HEAD)" --fill --draft
-  }
+# Show all release PRs
+srpr() {
+  gh pr list --base master --label "Type: Release"
+}
 
-  # Show all release PRs
-  srpr() {
-    gh pr list --base master --label "Type: Release"
-  }
+# Creates a release PR for a feature branch
+# Should be executed from a feature branch
+# Arg 1: PR Title (Required)
+crpr() {
+  gh pr create --title "$1" --base master --head "release/feature/$(git rev-parse --abbrev-ref HEAD)" --label "Type: Release" --fill
+}
 
-  # Creates a release PR for a feature branch
-  # Should be executed from a feature branch
-  # Arg 1: PR Title (Required)
-  crpr() {
-    gh pr create --title $1 --base master --head "release/feature/$(git rev-parse --abbrev-ref HEAD)" --label "Type: Release" --fill
-  }
+# Update AWS credentials from vault keychain
+# Arg 1: AWS Vault Profile Name (e.g. default or home)
+#
+# If you are using a newer version of macOS you may need,
+# to explicitly add the `aws-vault.keychain` for this to work via KeyChain Access
+# https://github.com/99designs/aws-vault/issues/534#issuecomment-596971986
+update_credentials() {
+  if [ -z "$1" ]; then
+    echo "Missing keychain account, usually the name of your aws-vault profile"
+    return 1
+  fi
 
-  # Update AWS credentials from vault keychain
-  # Arg 1: AWS Vault Profile Name (e.g. default or home)
-  #
-  # If you are using a newer version of macOS you may need,
-  # to explicitly add the `aws-vault.keychain` for this to work via KeyChain Access
-  # https://github.com/99designs/aws-vault/issues/534#issuecomment-596971986
-  update_credentials() {
-    if [ -z "$1" ]; then
-      echo "Missing keychain account, usually the name of your aws-vault profile"
-      return 1
-    fi
+  SECRET=$(security 2>&1 >/dev/null find-generic-password -ga "$1")
+  ACCESS_KEY_ID=$(echo "$SECRET" | sed -E 's/^password\: "(.*)"$/\1/g' | jq -r '.AccessKeyID')
+  SECRET_ACCESS_KEY=$(echo "$SECRET" | sed -E 's/^password\: "(.*)"$/\1/g' | jq -r '.SecretAccessKey')
 
-    SECRET=$(security 2>&1 >/dev/null find-generic-password -ga $1)
-    ACCESS_KEY_ID=$(echo $SECRET | sed -E 's/^password\: "(.*)"$/\1/g' | jq -r '.AccessKeyID')
-    SECRET_ACCESS_KEY=$(echo $SECRET | sed -E 's/^password\: "(.*)"$/\1/g' | jq -r '.SecretAccessKey')
+  mv ~/.aws/credentials ~/.aws/credentials.bak
+  touch ~/.aws/credentials
+  chmod 600 ~/.aws/credentials
+  echo "[default]" >~/.aws/credentials
+  echo "aws_access_key_id=$ACCESS_KEY_ID" >>~/.aws/credentials
+  echo "aws_secret_access_key=$SECRET_ACCESS_KEY" >>~/.aws/credentials
+}
 
-    mv ~/.aws/credentials ~/.aws/credentials.bak
-    touch ~/.aws/credentials
-    chmod 600 ~/.aws/credentials
-    echo "[default]" >~/.aws/credentials
-    echo "aws_access_key_id=$ACCESS_KEY_ID" >>~/.aws/credentials
-    echo "aws_secret_access_key=$SECRET_ACCESS_KEY" >>~/.aws/credentials
-  }
+# Tmux SSH w/ out bash
+tmsh() {
+  ssh -o RequestTTY=yes "$@" tmux -CC new -A -s tmux-main
+}
 
-  # Tmux SSH w/ out bash
-  tmsh() {
-    ssh -o RequestTTY=yes "$@" tmux -CC new -A -s tmux-main
-  }
+# Tmux SSH w/ bash profile
+tsh() {
+  ssh -o RequestTTY=yes "$@" '
+    bash -l -c "exec tmux -CC new-session -A -s tmux-main"
+  '
+}
 
-  # Tmux SSH w/ bash profile
-  tsh() {
-    ssh -o RequestTTY=yes "$@" '
-      bash -l -c "exec tmux -CC new-session -A -s tmux-main"
-    '
-  }
+# Follow with bat
+function batf() {
+  local filename="$1"
+  if [[ ! -f "$filename" ]]; then
+    echo "Error: File '$filename' does not exist."
+    return 1
+  fi
+  local extension="${filename##*.}"
+  tail -f "$filename" | bat -l "$extension" --paging=never
+}
 
-  # Follow with bat
-  function batf() {
-    local filename="$1"
-    if [[ ! -f "$filename" ]]; then
-      echo "Error: File '$filename' does not exist."
-      return 1
-    fi
-    local extension="${filename##*.}"
-    tail -f "$filename" | bat -l "$extension" --paging=never
-  }
+# Wrapper function to unlock keychain before running claude
+# `security` is the macOS keychain CLI and doesn't exist on Linux
+claude() {
+  if [[ "$(uname)" == "Darwin" ]] && [ -n "$SSH_CONNECTION" ] && [ -z "$KEYCHAIN_UNLOCKED" ]; then
+    security unlock-keychain ~/Library/Keychains/login.keychain-db
+    export KEYCHAIN_UNLOCKED=true
+    tmux set-environment -g KEYCHAIN_UNLOCKED true 2>/dev/null || true
+  fi
+  command claude "$@"
+  printf '\e[?2004l'
+}
 
-  # Wrapper function to unlock keychain before running claude
-  # `security` is the macOS keychain CLI and doesn't exist on Linux
-  claude() {
-    if [[ "$(uname)" == "Darwin" ]] && [ -n "$SSH_CONNECTION" ] && [ -z "$KEYCHAIN_UNLOCKED" ]; then
-      security unlock-keychain ~/Library/Keychains/login.keychain-db
-      export KEYCHAIN_UNLOCKED=true
-      tmux set-environment -g KEYCHAIN_UNLOCKED true 2>/dev/null || true
-    fi
-    command claude "$@"
-    printf '\e[?2004l'
-  }
-
-  # Show the latest assistant-response tail from recent Claude Code sessions.
-  claude-recent() {
-    node <<'NODE'
+# Show the latest assistant-response tail from recent Claude Code sessions.
+claude-recent() {
+  node <<'NODE'
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -202,5 +243,4 @@ for (const { file, stat } of conversations) {
   console.log(lines.map((line) => `  ${line}`).join("\n"));
 }
 NODE
-  }
-fi
+}
