@@ -2,14 +2,18 @@
 export GH_TELEMETRY=false
 export DO_NOT_TRACK=true
 
-# Zsh history
-export HISTFILE="$HOME/.zsh_history"
+# Shell history
 export HISTSIZE=10000
-export SAVEHIST=10000
 if [[ -n "$ZSH_VERSION" ]]; then
+  export HISTFILE="$HOME/.zsh_history"
+  export SAVEHIST=10000
   setopt HIST_IGNORE_DUPS
   setopt HIST_IGNORE_SPACE
   setopt SHARE_HISTORY
+elif [[ -n "$BASH_VERSION" ]]; then
+  # Skip space-prefixed lines and consecutive dups; also keeps Termius'
+  # injected shell-integration bootstrap (sent with a leading space) out.
+  export HISTCONTROL=ignoreboth
 fi
 
 # mise (Node.js and other tool versions): shims cover non-interactive shells
