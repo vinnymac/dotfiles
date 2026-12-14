@@ -1,0 +1,9 @@
+# Global mise tools. install.sh seeds ~/.config/mise/config.toml from this file
+# when none exists; it never overwrites a machine's own config.
+# Per-project versions go in a mise.toml next to the code.
+[tools]
+node = "24"
+pnpm = "11"
+yarn = "4"
+bun = "latest"
+# dotenvx is deliberately NOT a global tool: its mise shim makes pointhound/ph mise-env.sh recurse into a fork storm.

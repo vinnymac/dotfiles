@@ -1,1 +1,1 @@
-nodejs 26.13.0
+# Node.js, pnpm and Yarn come from config/mise/config.toml (mise); asdf-only tools go here.

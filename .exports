@@ -12,9 +12,8 @@ if [[ -n "$ZSH_VERSION" ]]; then
   setopt SHARE_HISTORY
 fi
 
-# Keep existing Volta project pins and installed tools working during migration.
-export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
-if [[ -x "${VOLTA_HOME:-$HOME/.volta}/bin/node" ]]; then
-  export VOLTA_HOME="${VOLTA_HOME:-$HOME/.volta}"
-  export PATH="$VOLTA_HOME/bin:$PATH"
+# mise (Node.js and other tool versions): shims cover non-interactive shells
+if [[ -d "$HOME/.local/share/mise/shims" ]]; then
+  export PATH="$HOME/.local/share/mise/shims:$PATH"
 fi
+[[ -d "$HOME/.local/bin" ]] && export PATH="$HOME/.local/bin:$PATH"
