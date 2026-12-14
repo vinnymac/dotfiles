@@ -9,12 +9,19 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # Source library files
 DOTFILES_DIR="$(pwd)"
+# shellcheck source=lib/utils.sh
 source "$DOTFILES_DIR/lib/utils.sh"
+# shellcheck source=lib/error_handler.sh
 source "$DOTFILES_DIR/lib/error_handler.sh"
+# shellcheck source=lib/package_manager.sh
 source "$DOTFILES_DIR/lib/package_manager.sh"
+# shellcheck source=lib/interactive.sh
 source "$DOTFILES_DIR/lib/interactive.sh"
+# shellcheck source=lib/shell_config.sh
 source "$DOTFILES_DIR/lib/shell_config.sh"
+# shellcheck source=lib/system_packages.sh
 source "$DOTFILES_DIR/lib/system_packages.sh"
+# shellcheck source=lib/deploy.sh
 source "$DOTFILES_DIR/lib/deploy.sh"
 
 # Initialize logging
@@ -75,7 +82,28 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Detect platform and distribution
+# Load configuration: defaults first, then one override file
+# (--config FILE, else the gitignored config/user.conf).
+# shellcheck source=config/default.conf
+source "$DOTFILES_DIR/config/default.conf"
+if [[ -n "$CONFIG_FILE" ]]; then
+  if [[ ! -f "$CONFIG_FILE" ]]; then
+    log_error "Config file not found: $CONFIG_FILE"
+    exit 1
+  fi
+  log_info "Loading configuration overrides from: $CONFIG_FILE"
+  # shellcheck source=/dev/null
+  source "$CONFIG_FILE"
+elif [[ -f "$DOTFILES_DIR/config/user.conf" ]]; then
+  log_info "Loading user configuration overrides..."
+  # shellcheck source=/dev/null
+  source "$DOTFILES_DIR/config/user.conf"
+fi
+
+# shellcheck source=config/packages.conf
+source "$DOTFILES_DIR/config/packages.conf"
+
+# Detect after loading config so a config file cannot blank these.
 PLATFORM=$(detect_platform)
 log_info "Detected platform: $PLATFORM"
 
@@ -89,32 +117,6 @@ fi
 PACKAGE_MANAGER=$(detect_package_manager "$PLATFORM" "$DISTRO")
 log_info "Package manager: $PACKAGE_MANAGER"
 echo ""
-
-# Load configuration
-if [[ -n "$CONFIG_FILE" ]]; then
-  if [[ -f "$CONFIG_FILE" ]]; then
-    log_info "Loading configuration from: $CONFIG_FILE"
-    source "$CONFIG_FILE"
-  else
-    log_error "Config file not found: $CONFIG_FILE"
-    exit 1
-  fi
-elif [[ -f "$DOTFILES_DIR/config/user.conf" ]]; then
-  log_info "Loading user configuration..."
-  source "$DOTFILES_DIR/config/default.conf"
-  source "$DOTFILES_DIR/config/user.conf"
-elif [[ -f "$DOTFILES_DIR/config/default.conf" ]]; then
-  log_info "Loading default configuration..."
-  source "$DOTFILES_DIR/config/default.conf"
-else
-  log_error "No configuration file found"
-  exit 1
-fi
-
-# Load package definitions
-if [[ -f "$DOTFILES_DIR/config/packages.conf" ]]; then
-  source "$DOTFILES_DIR/config/packages.conf"
-fi
 
 # Export platform variables for use in other scripts
 export PLATFORM
