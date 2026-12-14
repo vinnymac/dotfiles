@@ -5,10 +5,7 @@
 [alias]
 	dis = diff --staged
 	rp = reset --patch
-	aa = add --all
 	ap = add --patch
-	ca = commit --amend
-	ci = commit -v
 	co = checkout
 	su =	!git branch --set-upstream-to=origin/$(git rev-parse --abbrev-ref HEAD) $(git rev-parse --abbrev-ref HEAD)
 	dlm = !git branch --merged | sed '/^** *develop$/d' | sed '/^** *master$/d' | sed '/^** *main$/d' | xargs git branch -d
@@ -16,10 +13,9 @@
 	dsm = "!f () { git checkout -q $(git default) && git for-each-ref refs/heads/ \"--format=%(refname:short)\" | while read branch; do mergeBase=$(git merge-base $(git default) $branch) && [[ $(git cherry $(git default) $(git commit-tree $(git rev-parse \"$branch^{tree}\") -p $mergeBase -m _)) == \"-\"* ]] && (if [[ $1 != \"-d\" ]]; then git branch -D $branch; else echo \"$branch is merged into $(git default) and can be deleted\"; fi) done }; f"
 	create-branch = !sh -c 'git push origin HEAD:refs/heads/$1 && git fetch origin && git branch --track $1 origin/$1 && cd . && git checkout $1' -
 	delete-branch = !sh -c 'git push origin :refs/heads/$1 && git remote prune origin && git branch -D $1' -
-	merge-branch = !git checkout master && git merge @{-1}
+	merge-branch = "!f() { d=$(git default) || return 1; git checkout \"$d\" && git merge @{-1}; }; f"
 	nb = branch --sort=-committerdate
 	ob = branch --sort=committerdate
-	pr = !hub pull-request
 	c = commit -m
 	cn = commit -nm
 	a = add
@@ -35,25 +31,24 @@
 	graph = log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr)%Creset' --abbrev-commit --date=relative
 	ci = commit
 	ca = commit --amend -C HEAD
-	cleanup = !git remote prune origin && git gc && git clean -dfx -e .rvmrc && git stash clear
-	up = !git fetch origin && git rebase origin/master
-	done = !git fetch && git rebase origin/master && git checkout master && git merge @{-1} && rake && git push
-	down = !git fetch && git rebase origin/master && git checkout master && git merge @{-1} && rake && git push
-	ir = !git rebase -i origin/master
+	cleanup = "!f() { git remote prune origin && git gc && files=$(git clean -nd -e .rvmrc) && if [ -z \"$files\" ]; then echo 'Nothing to clean.'; else echo \"$files\"; printf 'Remove the untracked files above? [y/N] '; read -r answer && [ \"$answer\" = y ] && git clean -fd -e .rvmrc; fi; }; f"
+	up = "!f() { d=$(git default) || return 1; git fetch origin && git rebase \"origin/$d\"; }; f"
+	ir = "!f() { d=$(git default) || return 1; git rebase -i \"origin/$d\"; }; f"
 	who = shortlog -n -s --no-merges
 	unfuck = reset --hard HEAD
 	cob = checkout -b
 	rmb = !sh -c 'git branch -D $1 && git push origin :$1' -
-	start = flow feature start
-	end = flow feature finish
 	rh = reset --hard origin/$(git rev-parse --abbrev-ref HEAD)
 	plas = pull --autostash
 	br = branch --sort=-committerdate --format='%(HEAD) %(color:yellow)%(refname:short)%(color:reset) - %(color:red)%(objectname:short)%(color:reset) - %(contents:subject) - %(authorname) (%(color:green)%(committerdate:relative)%(color:reset))'
-	default = !git branch -rl '*/HEAD' | rev | cut -d/ -f1 | rev
+	default = "!f() { b=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD) || { echo 'git default: origin/HEAD is not set; run: git remote set-head origin --auto' >&2; return 1; }; echo \"${b#origin/}\"; }; f"
 	wt = worktree
 	wtls = worktree list
 	wtct = worktree add
 	wtrm = worktree remove
+[include]
+	# macOS-only settings (Kaleidoscope); git silently skips the file when it is absent
+	path = ~/.config/git/macos.gitconfig
 [user]
 	name = Vincent Taverna
 	email = vinnymac@duck.com
@@ -66,7 +61,7 @@
 [remote "origin"]
 	push = HEAD
 [core]
-	excludesfile = /Users/vinnymac/.gitignore_global
+	excludesfile = ~/.gitignore_global
 	pager = delta
 	show = delta
 [interactive]
@@ -79,12 +74,6 @@
 	conflictStyle = zdiff3
 [diff]
 	colorMoved = default
-[difftool "sourcetree"]
-	cmd = opendiff \"$LOCAL\" \"$REMOTE\"
-	path =
-[mergetool "sourcetree"]
-	cmd = /Applications/SourceTree.app/Contents/Resources/opendiff-w.sh \"$LOCAL\" \"$REMOTE\" -ancestor \"$BASE\" -merge \"$MERGED\"
-	trustExitCode = true
 [filter "lfs"]
 	clean = git-lfs clean -- %f
 	smudge = git-lfs smudge -- %f
@@ -92,13 +81,19 @@
 	required = true
 [grep]
 	lineNumber = true
-[commit]
-	template = /Users/vinnymac/.gitmessage
 [github]
 	user = vinnymac
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential
+[difftool]
+	prompt = false
 [merge "resolve-yarn-lock"]
 	name = "yarn lock merge driver"
-	driver = ~/.config/git/yarn-merge-driver.sh %O %A %B
+	driver = bash ~/.config/git/yarn-merge-driver.sh %O %A %B
 [merge "resolve-package-lock"]
 	name = "npm package lock merge driver"
 	driver = npm install --package-lock-only

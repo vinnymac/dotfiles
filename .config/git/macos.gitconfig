@@ -1,0 +1,13 @@
+# macOS-only git settings. Pulled in by [include] in ~/.gitconfig; git skips
+# the include without error when this file is missing (e.g. on Linux).
+# diff.tool/merge.tool are deliberately not set here: they would make a bare
+# `git difftool` fail on hosts where this file is present but ksdiff is not.
+
+[alias]
+	kdiff = difftool -t kaleidoscope
+
+[difftool "kaleidoscope"]
+	cmd = "/Applications/Kaleidoscope.app/Contents/MacOS/ksdiff" --partial-changeset --relative-path "$MERGED" -- "$LOCAL" "$REMOTE"
+
+[mergetool "kaleidoscope"]
+	cmd = "/Applications/Kaleidoscope.app/Contents/MacOS/ksdiff" --merge --output "$MERGED" "$LOCAL" "$BASE" "$REMOTE"
