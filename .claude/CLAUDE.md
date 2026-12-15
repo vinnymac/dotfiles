@@ -39,6 +39,32 @@ silent type coercion or swallowed errors.
 
 User experiences and interfaces (UI/UX) deserve care and attention to detail. Whimsy is more than welcome.
 
+## Cleaning up after work
+
+A full disk stops everyone, including Vincent. Builds and worktrees add up fast:
+a Swift `.build`, `node_modules` or Rust `target` can each be several GB.
+
+- Check `df -h /` before heavy or parallel work. Below 20 GB free, clean up first
+  and say so.
+- Keep scratch output inside the project or worktree (for example
+  `.build/<name>`). For temp dirs, use `mktemp -d` plus
+  `trap 'rm -rf "$work"' EXIT`. Don't leave `/tmp/*-build` dirs behind.
+- When a task or agent finishes, delete what it built that can be rebuilt
+  (`.build`, `build`, `target`, `dist`, stray `node_modules`) and its `/tmp`
+  leftovers.
+- After a branch merges, remove its worktree and branch:
+  `git worktree remove <path> && git branch -d <branch> && git worktree prune`.
+  Check `git status` first, and never discard uncommitted work.
+- Quit what you started: dev servers, test apps, headless browsers, watchers,
+  `caffeinate`. Check `pgrep -fl` for orphans, especially ones reparented to
+  pid 1.
+- Restore system settings you changed, such as VoiceOver, defaults and
+  permissions, and remove test state written to real user locations.
+- When orchestrating agents, clean each agent's worktree as soon as it exits,
+  not at the end.
+- Report what you removed. Don't touch other apps' caches or user data without
+  asking; list them with sizes instead.
+
 ## Attribution
 
 NEVER add AI/Claude attribution to anything. No "Generated with Claude Code",
