@@ -178,6 +178,8 @@ A full unattended install (`make ci`) runs biweekly and on manual dispatch.
 
 Note: Some GUI applications may not be available on all Linux distributions.
 
+**Windows 11:** WSL2 plus a winget bootstrap (draft, untested); see [docs/windows.md](docs/windows.md).
+
 ## Troubleshooting
 
 **Installation Logs:**

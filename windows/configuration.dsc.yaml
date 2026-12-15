@@ -1,0 +1,253 @@
+# yaml-language-server: $schema=https://aka.ms/configuration-dsc-schema/0.2
+#
+# Desired state for a Windows 11 developer workstation.
+#
+#   winget configure --file .\windows\configuration.dsc.yaml --accept-configuration-agreements
+#
+# Re-running is safe: every resource tests its state before it changes anything.
+# bootstrap.ps1 runs this for you. See docs/windows.md for the reasoning.
+#
+# UNVERIFIED: written against the documented schema and the module sources in
+# microsoft/winget-dsc, but not yet applied on a real Windows machine.
+# Package IDs were checked against microsoft/winget-pkgs on 2026-12-14.
+properties:
+  configurationVersion: 0.2.0
+
+  assertions:
+    - resource: Microsoft.Windows.Developer/OsVersion
+      directives:
+        description: Windows 11 22H2 or newer (needed for Dev Drive and sudo)
+        allowPrerelease: true
+      settings:
+        MinVersion: '10.0.22621'
+
+  resources:
+    # --- OS settings (one UAC prompt covers every elevated resource) ---------
+    - resource: Microsoft.Windows.Developer/DeveloperMode
+      directives:
+        description: Developer Mode, so pnpm and git can create real symlinks
+        allowPrerelease: true
+        securityContext: elevated
+      settings:
+        Ensure: Present
+
+    - resource: Microsoft.Windows.Developer/EnableLongPathSupport
+      directives:
+        description: Lift the 260-character MAX_PATH limit for long-path-aware apps
+        allowPrerelease: true
+        securityContext: elevated
+      settings:
+        Ensure: Present
+
+    - resource: Microsoft.Windows.Developer/WindowsExplorer
+      directives:
+        description: Show file extensions and hidden files
+        allowPrerelease: true
+      settings:
+        FileExtensions: Show
+        HiddenFiles: Show
+        RestartExplorer: true
+
+    # --- Shell and terminal ---------------------------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: pwsh
+      directives:
+        description: PowerShell 7
+      settings:
+        id: Microsoft.PowerShell
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: Windows Terminal (preinstalled on current Windows 11; this keeps it current)
+      settings:
+        id: Microsoft.WindowsTerminal
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: JetBrains Mono Nerd Font, for eza icons and the Starship prompt
+      settings:
+        id: DEVCOM.JetBrainsMonoNerdFont
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: Starship prompt (optional; the profile uses it when present)
+      settings:
+        id: Starship.Starship
+        source: winget
+
+    # --- Version control and secrets -------------------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: git
+      directives:
+        description: Git for Windows (also provides Git Bash for Claude Code)
+      settings:
+        id: Git.Git
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: GitHub CLI (the .gitconfig credential helper calls it)
+      settings:
+        id: GitHub.cli
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: delta, the git pager .gitconfig expects
+      settings:
+        id: dandavison.delta
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: Bitwarden desktop (password manager and SSH agent)
+      settings:
+        id: Bitwarden.Bitwarden
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: Bitwarden CLI (bw), for chezmoi templates
+      settings:
+        id: Bitwarden.CLI
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: chezmoi, for when the dotfiles move off rsync
+      settings:
+        id: twpayne.chezmoi
+        source: winget
+
+    # --- Runtimes ---------------------------------------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: mise (node, pnpm, yarn and bun from ~/.config/mise/config.toml)
+      settings:
+        id: jdx.mise
+        source: winget
+
+    # --- CLI tools the shell config uses -----------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: zoxide
+      settings:
+        id: ajeetdsouza.zoxide
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: fzf
+      settings:
+        id: junegunn.fzf
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: eza
+      settings:
+        id: eza-community.eza
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: bat
+      settings:
+        id: sharkdp.bat
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: fd
+      settings:
+        id: sharkdp.fd
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: ripgrep
+      settings:
+        id: BurntSushi.ripgrep.MSVC
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: jq
+      settings:
+        id: jqlang.jq
+        source: winget
+
+    # --- Search and launcher ------------------------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: Everything 1.4 (stable). Swap to voidtools.Everything.Alpha for 1.5.
+      settings:
+        id: voidtools.Everything
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: powertoys
+      directives:
+        description: PowerToys (Command Palette, FancyZones, Keyboard Manager)
+      settings:
+        id: Microsoft.PowerToys
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      dependsOn:
+        - powertoys
+      directives:
+        description: Everything extension for Command Palette (Everything 1.4 SDK). Use lin-ycv.EverythingCmdPal3 with Everything 1.5.
+      settings:
+        id: lin-ycv.EverythingCmdPal
+        source: winget
+
+    # --- Editors and agents -----------------------------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: Zed
+      settings:
+        id: ZedIndustries.Zed
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: VS Code (best WSL remote story; keep even if Zed is primary)
+      settings:
+        id: Microsoft.VisualStudioCode
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      dependsOn:
+        - git
+      directives:
+        description: Claude Code (native; uses Git Bash for its Bash tool)
+      settings:
+        id: Anthropic.ClaudeCode
+        source: winget
+
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: Codex CLI (native, with the Windows sandbox)
+      settings:
+        id: OpenAI.Codex
+        source: winget
+
+    # --- Network ---------------------------------------------------------------
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      directives:
+        description: Tailscale, to reach the rest of the fleet
+      settings:
+        id: Tailscale.Tailscale
+        source: winget
+
+    # Containers are deliberately absent. The default is Docker Engine inside
+    # WSL (see docs/windows.md). If Docker Desktop's license fits, add:
+    #
+    # - resource: Microsoft.WinGet.DSC/WinGetPackage
+    #   settings:
+    #     id: Docker.DockerDesktop
+    #     source: winget

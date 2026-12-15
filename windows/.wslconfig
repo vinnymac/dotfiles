@@ -1,0 +1,36 @@
+# %UserProfile%\.wslconfig: global settings for every WSL 2 distro.
+# bootstrap.ps1 copies this into place before it installs a distro. After
+# editing, run `wsl --shutdown`; WSL picks the file up on its next start
+# (about 8 seconds after the last distro stops).
+#
+# Reference: https://learn.microsoft.com/en-us/windows/wsl/wsl-config
+# Only non-default values are set. dnsTunneling, firewall and autoProxy
+# already default to true.
+
+[wsl2]
+# Defaults are 50% of RAM and every logical processor. Capping leaves room for
+# Windows, browsers and the editor while Next.js builds, Playwright browsers
+# and a local Supabase stack run inside WSL. Sized for a 32 GB / 12+ thread
+# machine; tune per host (a chezmoi template can derive these).
+memory=16GB
+processors=8
+swap=8GB
+
+# Mirrored networking shares the Windows interfaces with WSL: localhost works
+# in both directions, IPv6 works, and VPNs such as Tailscale behave. Mirrored
+# mode ignores localhostForwarding.
+networkingMode=mirrored
+
+[experimental]
+# Return cached Linux memory to Windows slowly instead of all at once
+# (the default, dropCache) or never.
+autoMemoryReclaim=gradual
+
+# New VHDs are sparse, so deleting node_modules shrinks the disk image.
+# Applies only to VHDs created after this is set. For an existing distro:
+#   wsl --manage <distro> --set-sparse true
+sparseVhd=true
+
+# Mirrored mode only: let Windows and WSL reach each other through the host's
+# own IP address, not just 127.0.0.1.
+hostAddressLoopback=true
