@@ -36,38 +36,6 @@ pkg_install() {
   esac
 }
 
-# Install packages from array
-pkg_install_batch() {
-  local -n packages=$1
-  local pm="${PACKAGE_MANAGER:-}"
-
-  if [[ -z "$pm" ]]; then
-    log_error "Package manager not detected"
-    return 1
-  fi
-
-  case "$pm" in
-    brew)
-      for package in "${packages[@]}"; do
-        log_info "Installing $package..."
-        brew install "$package" || log_warning "Failed to install $package"
-      done
-      ;;
-    apt)
-      log_info "Installing ${#packages[@]} packages via apt..."
-      sudo apt-get update
-      sudo apt-get install -y "${packages[@]}" || log_warning "Some packages failed to install"
-      ;;
-    dnf)
-      log_info "Installing ${#packages[@]} packages via dnf..."
-      sudo dnf install -y "${packages[@]}" || log_warning "Some packages failed to install"
-      ;;
-    pacman)
-      log_info "Installing ${#packages[@]} packages via pacman..."
-      sudo pacman -S --noconfirm "${packages[@]}" || log_warning "Some packages failed to install"
-      ;;
-  esac
-}
 
 # Install cask (macOS applications)
 pkg_install_cask() {
@@ -82,21 +50,6 @@ pkg_install_cask() {
   brew install --cask --appdir="/Applications" "$package"
 }
 
-# Install casks from array
-pkg_install_cask_batch() {
-  local -n packages=$1
-  local pm="${PACKAGE_MANAGER:-}"
-
-  if [[ "$pm" != "brew" ]]; then
-    log_warning "Cask installation only available on macOS with Homebrew, skipping GUI apps"
-    return 0
-  fi
-
-  for package in "${packages[@]}"; do
-    log_info "Installing $package..."
-    brew install --cask --appdir="/Applications" "$package" || log_warning "Failed to install $package"
-  done
-}
 
 # Update package manager
 pkg_update() {

@@ -7,82 +7,38 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/utils.sh"
 
-# System prerequisites by distribution (Phase 1 - Critical)
-declare -A SYSTEM_PREREQS=(
-  # Arch Linux (linux-headers needed for virtualbox and other DKMS modules)
-  ["arch"]="base-devel linux-headers zsh rsync git curl wget vim which sudo"
+# Package lists per distro. A case statement instead of `declare -A`, because
+# macOS ships bash 3.2, which has no associative arrays, and install.sh must run
+# on a fresh Mac before Homebrew's bash exists.
+#
+# usage: system_package_list <prereqs|utilities|gnu_libs|gui_apps|aur> <distro>
+system_package_list() {
+  case "$1:$2" in
+    # Phase 1: prerequisites (linux-headers for virtualbox and other DKMS modules)
+    prereqs:arch) echo "base-devel linux-headers zsh rsync git curl wget vim which sudo" ;;
+    prereqs:debian | prereqs:ubuntu) echo "build-essential linux-headers-generic zsh rsync git curl wget vim sudo" ;;
+    prereqs:fedora | prereqs:rhel | prereqs:centos) echo "@development-tools kernel-devel zsh rsync git curl wget vim which sudo" ;;
 
-  # Debian/Ubuntu
-  ["debian"]="build-essential linux-headers-generic zsh rsync git curl wget vim sudo"
-  ["ubuntu"]="build-essential linux-headers-generic zsh rsync git curl wget vim sudo"
+    # Phase 2: common utilities (faster, lighter than Homebrew)
+    utilities:arch | utilities:fedora | utilities:rhel | utilities:centos) echo "htop tree tmux screen unzip zip p7zip tar man-db less" ;;
+    utilities:debian | utilities:ubuntu) echo "htop tree tmux screen unzip zip p7zip-full tar man-db less" ;;
 
-  # Fedora/RHEL
-  ["fedora"]="@development-tools kernel-devel zsh rsync git curl wget vim which sudo"
-  ["rhel"]="@development-tools kernel-devel zsh rsync git curl wget vim which sudo"
-  ["centos"]="@development-tools kernel-devel zsh rsync git curl wget vim which sudo"
-)
+    # Phase 3: GNU tools and system libraries (Linux already ships GNU versions)
+    gnu_libs:arch | gnu_libs:fedora | gnu_libs:rhel | gnu_libs:centos) echo "coreutils sed grep gawk findutils openssl sqlite" ;;
+    gnu_libs:debian | gnu_libs:ubuntu) echo "coreutils sed grep gawk findutils openssl libsqlite3-0" ;;
 
-# Phase 2: Common utilities (faster, lighter than Homebrew)
-declare -A SYSTEM_UTILITIES=(
-  # Arch Linux
-  ["arch"]="htop tree tmux screen unzip zip p7zip tar man-db less"
+    # Phase 4: GUI applications from official repositories
+    gui_apps:arch | gui_apps:ubuntu | gui_apps:fedora) echo "firefox bitwarden vlc transmission-gtk virtualbox" ;;
+    gui_apps:debian) echo "firefox-esr bitwarden vlc transmission-gtk virtualbox" ;;
+    gui_apps:rhel) echo "firefox bitwarden vlc transmission-gtk" ;;
+    gui_apps:centos) echo "firefox vlc transmission-gtk" ;;
 
-  # Debian/Ubuntu
-  ["debian"]="htop tree tmux screen unzip zip p7zip-full tar man-db less"
-  ["ubuntu"]="htop tree tmux screen unzip zip p7zip-full tar man-db less"
+    # Phase 5: AUR-only packages (Arch)
+    aur:arch) echo "slack-desktop vscodium-bin quien" ;;
 
-  # Fedora/RHEL
-  ["fedora"]="htop tree tmux screen unzip zip p7zip tar man-db less"
-  ["rhel"]="htop tree tmux screen unzip zip p7zip tar man-db less"
-  ["centos"]="htop tree tmux screen unzip zip p7zip tar man-db less"
-)
-
-# Phase 3: GNU tools and system libraries
-# On Linux, these are already GNU versions or system-provided
-declare -A SYSTEM_GNU_LIBS=(
-  # Arch Linux - already has GNU versions of coreutils, sed, grep
-  # Just ensure they're installed
-  ["arch"]="coreutils sed grep gawk findutils openssl sqlite"
-
-  # Debian/Ubuntu
-  ["debian"]="coreutils sed grep gawk findutils openssl libsqlite3-0"
-  ["ubuntu"]="coreutils sed grep gawk findutils openssl libsqlite3-0"
-
-  # Fedora/RHEL
-  ["fedora"]="coreutils sed grep gawk findutils openssl sqlite"
-  ["rhel"]="coreutils sed grep gawk findutils openssl sqlite"
-  ["centos"]="coreutils sed grep gawk findutils openssl sqlite"
-)
-
-# Phase 4: GUI Applications (Linux equivalents of macOS apps)
-# Only applications available in official repositories
-declare -A SYSTEM_GUI_APPS=(
-  # Arch Linux
-  ["arch"]="firefox bitwarden vlc transmission-gtk virtualbox"
-
-  # Debian/Ubuntu
-  ["debian"]="firefox-esr bitwarden vlc transmission-gtk virtualbox"
-  ["ubuntu"]="firefox bitwarden vlc transmission-gtk virtualbox"
-
-  # Fedora/RHEL
-  ["fedora"]="firefox bitwarden vlc transmission-gtk virtualbox"
-  ["rhel"]="firefox bitwarden vlc transmission-gtk"
-  ["centos"]="firefox vlc transmission-gtk"
-)
-
-# Phase 5: AUR Packages (Arch User Repository)
-# These require an AUR helper (yay, paru, etc.)
-declare -A AUR_PACKAGES=(
-  # Arch Linux - packages only available in AUR
-  ["arch"]="slack-desktop vscodium-bin quien"
-
-  # Other distros don't use AUR
-  ["debian"]=""
-  ["ubuntu"]=""
-  ["fedora"]=""
-  ["rhel"]=""
-  ["centos"]=""
-)
+    *) echo "" ;;
+  esac
+}
 
 # Check if we can run sudo commands
 check_sudo_access() {
@@ -106,7 +62,8 @@ install_system_prerequisites() {
   log_info "Installing system prerequisites for $distro..."
 
   # Get prerequisite list for this distro
-  local prereq_list="${SYSTEM_PREREQS[$distro]:-}"
+  local prereq_list
+  prereq_list="$(system_package_list prereqs "$distro")"
 
   if [[ -z "$prereq_list" ]]; then
     log_warning "No system prerequisites defined for $distro"
@@ -214,7 +171,8 @@ install_system_utilities() {
   log_info "Phase 2: Installing common utilities..."
 
   # Get utility list for this distro
-  local util_list="${SYSTEM_UTILITIES[$distro]:-}"
+  local util_list
+  util_list="$(system_package_list utilities "$distro")"
 
   if [[ -z "$util_list" ]]; then
     log_warning "No system utilities defined for $distro"
@@ -274,7 +232,8 @@ install_gnu_tools_and_libs() {
   log_info "Phase 3: Installing GNU tools and system libraries..."
 
   # Get GNU/lib list for this distro
-  local gnu_list="${SYSTEM_GNU_LIBS[$distro]:-}"
+  local gnu_list
+  gnu_list="$(system_package_list gnu_libs "$distro")"
 
   if [[ -z "$gnu_list" ]]; then
     log_warning "No GNU tools/libs defined for $distro"
@@ -333,7 +292,8 @@ install_gui_applications() {
   log_info "Phase 4: Installing GUI applications..."
 
   # Get GUI app list for this distro
-  local app_list="${SYSTEM_GUI_APPS[$distro]:-}"
+  local app_list
+  app_list="$(system_package_list gui_apps "$distro")"
 
   if [[ -z "$app_list" ]]; then
     log_warning "No GUI applications defined for $distro"
@@ -459,7 +419,8 @@ install_aur_packages() {
   log_info "Phase 5: Installing AUR packages..."
 
   # Get AUR package list
-  local aur_list="${AUR_PACKAGES[$distro]:-}"
+  local aur_list
+  aur_list="$(system_package_list aur "$distro")"
 
   if [[ -z "$aur_list" ]]; then
     log_info "No AUR packages defined for $distro"
