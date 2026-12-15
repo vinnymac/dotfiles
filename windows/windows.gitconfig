@@ -1,0 +1,17 @@
+# Native Git for Windows settings. bootstrap.ps1 copies this to
+# %USERPROFILE%\.config\git\config, the XDG global config file. Git reads it
+# together with ~/.gitconfig, so the shared .gitconfig stays untouched, and
+# global settings beat the Git for Windows system config. The shared
+# .gitconfig sets none of these keys. Inside WSL none of this applies.
+[core]
+	# The Git for Windows installer defaults to autocrlf=true in the system
+	# config. Keep LF in the working tree like every other host; repos pin
+	# line endings with .gitattributes (`* text=auto eol=lf`).
+	autocrlf = false
+	# Git for Windows refuses paths over 260 characters unless this is set,
+	# even with LongPathsEnabled in the registry.
+	longpaths = true
+	# Use Windows OpenSSH rather than the ssh bundled with Git. Only Windows
+	# OpenSSH talks to the agent pipe that both the OpenSSH Authentication Agent
+	# service and the Bitwarden SSH agent serve.
+	sshCommand = C:/Windows/System32/OpenSSH/ssh.exe
