@@ -1,0 +1,113 @@
+# shellcheck shell=bash
+# Shared startup for bash and zsh, sourced by ~/.bash_profile and ~/.zshrc.
+#
+# Order matters:
+#   1. ~/.path and ~/.exports, then Homebrew and the other PATH additions.
+#      These run in every shell, including `bash -lc` over ssh, and print nothing.
+#   2. Interactive tooling: completion, fzf, zoxide, the prompt helper.
+#   3. mise, after every other PATH change so its tool versions win.
+#   4. ~/.aliases and ~/.functions, after mise because mise's bash hook
+#      redefines `cd`, and ours has to wrap the final definition.
+# The rc files source ~/.extra after this file, so machine-local lines win.
+
+if [ -n "${ZSH_VERSION-}" ]; then
+  _dotfiles_shell=zsh
+else
+  _dotfiles_shell=bash
+fi
+
+for _dotfiles_file in "$HOME/.path" "$HOME/.exports"; do
+  # shellcheck source=/dev/null
+  [ -r "$_dotfiles_file" ] && [ -f "$_dotfiles_file" ] && . "$_dotfiles_file"
+done
+
+# Homebrew: Apple Silicon, then Intel macOS, then Linuxbrew. The first one found wins.
+for _dotfiles_brew in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  if [ -x "$_dotfiles_brew" ]; then
+    eval "$("$_dotfiles_brew" shellenv "$_dotfiles_shell")"
+    break
+  fi
+done
+
+for _dotfiles_dir in /usr/local/opt/openssl/bin /usr/local/sbin "${HOMEBREW_PREFIX:-/nonexistent}/opt/python/libexec/bin"; do
+  [ -d "$_dotfiles_dir" ] && PATH="$_dotfiles_dir:$PATH"
+done
+export PATH
+
+case $- in
+*i*)
+  if [ "$_dotfiles_shell" = zsh ]; then
+    # Rebuild the completion dump at most once a day; reuse it otherwise (-C).
+    autoload -Uz compinit
+    _dotfiles_zcompdump="${ZDOTDIR:-$HOME}/.zcompdump"
+    if [ -n "$(find "$_dotfiles_zcompdump" -mtime -1 2>/dev/null)" ]; then
+      compinit -C -d "$_dotfiles_zcompdump"
+    else
+      compinit -d "$_dotfiles_zcompdump"
+    fi
+    unset _dotfiles_zcompdump
+  fi
+
+  # fzf key bindings need a terminal. Without one, zsh prints
+  # "can't change option: zle", which breaks `zsh -ic` callers like editors.
+  if command -v fzf >/dev/null 2>&1 && [ -t 0 ]; then
+    eval "$(fzf --"$_dotfiles_shell")"
+  fi
+
+  if command -v fd >/dev/null 2>&1; then
+    export FZF_DEFAULT_COMMAND="fd --hidden --strip-cwd-prefix --exclude .git"
+    export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+    export FZF_ALT_C_COMMAND="fd --type=d --hidden --strip-cwd-prefix --exclude .git"
+
+    # fzf's ** completion calls these to list path and directory candidates.
+    _fzf_compgen_path() {
+      fd --hidden --exclude .git . "$1"
+    }
+
+    _fzf_compgen_dir() {
+      fd --type=d --hidden --exclude .git . "$1"
+    }
+  fi
+
+  if command -v eza >/dev/null 2>&1 && command -v bat >/dev/null 2>&1; then
+    show_file_or_dir_preview="if [ -d {} ]; then eza --tree --color=always {} | head -200; else bat -n --color=always --line-range :500 {}; fi"
+    export FZF_CTRL_T_OPTS="--preview '$show_file_or_dir_preview'"
+    export FZF_ALT_C_OPTS="--preview 'eza --tree --color=always {} | head -200'"
+
+    # Per-command previews for fzf's ** completion.
+    _fzf_comprun() {
+      local command=$1
+      shift
+
+      case "$command" in
+      cd) fzf --preview 'eza --tree --color=always {} | head -200' "$@" ;;
+      export | unset) fzf --preview "eval 'echo \${}'" "$@" ;;
+      ssh) fzf --preview 'dig {}' "$@" ;;
+      *) fzf --preview "$show_file_or_dir_preview" "$@" ;;
+      esac
+    }
+  fi
+
+  if command -v zoxide >/dev/null 2>&1; then
+    eval "$(zoxide init "$_dotfiles_shell")"
+  fi
+
+  # Used by the prompts in ~/.bash_profile and ~/.zshrc.
+  parse_git_branch() {
+    git branch 2>/dev/null | sed -e '/^[^*]/d' -e 's/* \(.*\)/ (\1)/'
+  }
+  ;;
+esac
+
+# The shims dir from ~/.exports covers non-interactive shells; activation also
+# switches versions per directory.
+if command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate "$_dotfiles_shell")"
+fi
+
+for _dotfiles_file in "$HOME/.aliases" "$HOME/.functions"; do
+  # shellcheck source=/dev/null
+  [ -r "$_dotfiles_file" ] && [ -f "$_dotfiles_file" ] && . "$_dotfiles_file"
+done
+
+unset _dotfiles_shell _dotfiles_file _dotfiles_brew _dotfiles_dir

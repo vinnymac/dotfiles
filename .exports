@@ -2,6 +2,10 @@
 export GH_TELEMETRY=false
 export DO_NOT_TRACK=true
 
+# Arch's vim package has no `vi` symlink, so git's fallback editor fails there.
+export EDITOR=vim
+export VISUAL=vim
+
 # Shell history
 export HISTSIZE=10000
 if [[ -n "$ZSH_VERSION" ]]; then

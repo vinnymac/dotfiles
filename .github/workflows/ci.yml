@@ -22,10 +22,7 @@ jobs:
       - name: ShellCheck installer scripts
         run: shellcheck --version && make lint
 
-      # Remove continue-on-error once the shell-core PR lands; .bash_profile
-      # still has SC1090/SC2155 warnings that PR owns.
       - name: ShellCheck shell dotfiles
-        continue-on-error: true
         run: make lint-dotfiles
 
   check:
@@ -48,8 +45,5 @@ jobs:
       - name: Installer dry run
         run: make dry-run
 
-      # Remove continue-on-error once the shell-core PR lands; it fixes the
-      # cd()/ll startup bug in .aliases that this test catches on master.
       - name: Shell startup smoke test
-        continue-on-error: true
         run: make smoke
