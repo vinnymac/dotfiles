@@ -34,6 +34,13 @@ for _dotfiles_dir in /usr/local/opt/openssl/bin /usr/local/sbin "${HOMEBREW_PREF
 done
 export PATH
 
+# Toolchains that install their own init scripts. Each one is a no-op where it
+# isn't installed.
+# shellcheck source=/dev/null
+[ -r "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+# shellcheck source=/dev/null
+[ -r "$HOME/.orbstack/shell/init.$_dotfiles_shell" ] && . "$HOME/.orbstack/shell/init.$_dotfiles_shell"
+
 case $- in
 *i*)
   if [ "$_dotfiles_shell" = zsh ]; then
@@ -104,6 +111,16 @@ esac
 if command -v mise >/dev/null 2>&1; then
   eval "$(mise activate "$_dotfiles_shell")"
 fi
+
+# direnv loads per-project .envrc files. It hooks the prompt, so it only
+# matters in interactive shells.
+case $- in
+*i*)
+  if command -v direnv >/dev/null 2>&1; then
+    eval "$(direnv hook "$_dotfiles_shell")"
+  fi
+  ;;
+esac
 
 for _dotfiles_file in "$HOME/.aliases" "$HOME/.functions"; do
   # shellcheck source=/dev/null
