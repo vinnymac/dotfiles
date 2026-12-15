@@ -103,3 +103,8 @@
 	path = ~/Sites/pointhound/.gitconfig-ph
 [init]
 	defaultBranch = main
+# Machine-local settings: credential helpers for self-hosted forges, per-repo
+# includeIf rules, tokens. Not in the repo; git skips the file when it is
+# absent. Last, so it overrides everything above.
+[include]
+	path = ~/.gitconfig.local

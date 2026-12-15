@@ -61,9 +61,14 @@ gitignored.
 
 ### Machine-local and secret settings
 
-Put anything machine-specific or secret (tokens, work proxies, extra `PATH`
-entries) in `~/.extra`. It is never committed. Both bash and zsh source it last,
-so it can override anything the dotfiles set.
+None of these files are in the repo, and each one is loaded last, so it can
+override the shared settings.
+
+| File | For |
+| --- | --- |
+| `~/.extra` | Shell setup for one machine (extra `PATH` entries, completions, wrappers). Sourced by bash and zsh. |
+| `~/.config/mise/conf.d/secrets.toml` | Secrets and machine env vars, age-encrypted, loaded by `mise activate`. Add one with `mise set --file ~/.config/mise/conf.d/secrets.toml --age-encrypt --prompt NAME`. Back up `~/.config/mise/age.txt`: without it the values can't be decrypted. |
+| `~/.gitconfig.local` | Git settings for one machine (credential helpers, `includeIf` rules, tokens). Use `chmod 600` if it holds a token. |
 
 ## What Gets Installed
 
@@ -119,7 +124,7 @@ mise use terraform@1.9     # writes mise.toml in the current project
 - `.zshrc` - Zsh configuration (created if selected)
 - `.aliases` - Custom aliases and functions
 - `.exports` - Environment variables
-- `~/.extra` - Machine-local and secret settings (not in the repo)
+- `~/.extra` - Machine-local shell settings (not in the repo)
 
 ## What Gets Deployed
 
